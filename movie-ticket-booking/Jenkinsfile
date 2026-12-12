@@ -41,24 +41,16 @@ pipeline {
                         passwordVariable: 'DOCKERHUB_PASSWORD'
                     )]) {
                         powershell '''
-                            $ErrorActionPreference = "Stop"
+                            Write-Host "Docker Hub username: [$env:DOCKERHUB_USERNAME]"
+                            Write-Host "Token length: $($env:DOCKERHUB_PASSWORD.Length)"
 
-                            $env:DOCKERHUB_PASSWORD | docker login -u $env:DOCKERHUB_USERNAME --password-stdin
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker login failed"
+                            if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_USERNAME)) {
+                                throw "Docker Hub username is empty"
                             }
 
-                            docker tag movie-ticket-booking:latest praveen4040/movie-ticket-booking:latest
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker tag failed"
+                            if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_PASSWORD)) {
+                                throw "Docker Hub token is empty"
                             }
-
-                            docker push praveen4040/movie-ticket-booking:latest
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker push failed"
-                            }
-
-                            docker logout
                         '''
                     }
                 }
