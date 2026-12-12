@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -26,6 +27,25 @@ pipeline {
             steps {
                 dir('movie-ticket-booking') {
                     bat 'docker build -t movie-ticket-booking:latest .'
+                }
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                script {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_PASSWORD'
+                    )]) {
+                        bat '''
+                            echo %DOCKERHUB_PASSWORD% | docker login -u %DOCKERHUB_USERNAME% --password-stdin
+                            docker tag movie-ticket-booking:latest praveen4040/movie-ticket-booking:latest
+                            docker push praveen4040/movie-ticket-booking:latest
+                            docker logout
+                        '''
+                    }
                 }
             }
         }
