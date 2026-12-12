@@ -9,6 +9,7 @@ pipeline {
 
     stages {
 
+        // Stage 1: Checkout source code from GitHub
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -16,6 +17,7 @@ pipeline {
             }
         }
 
+        // Stage 2: Build Spring Boot application
         stage('Build') {
             steps {
                 dir('movie-ticket-booking') {
@@ -24,6 +26,7 @@ pipeline {
             }
         }
 
+        // Stage 3: Build Docker image
         stage('Docker Build') {
             steps {
                 dir('movie-ticket-booking') {
@@ -32,6 +35,7 @@ pipeline {
             }
         }
 
+        // Stage 4: Login to Docker Hub and push image
         stage('Docker Push') {
             steps {
                 script {
@@ -40,21 +44,55 @@ pipeline {
                         usernameVariable: 'DOCKERHUB_USERNAME',
                         passwordVariable: 'DOCKERHUB_PASSWORD'
                     )]) {
+
                         powershell '''
-                            Write-Host "Docker Hub username: [$env:DOCKERHUB_USERNAME]"
-                            Write-Host "Token length: $($env:DOCKERHUB_PASSWORD.Length)"
+                            $psi = New-Object System.Diagnostics.ProcessStartInfo
+                            $psi.FileName = "docker"
+                            $psi.Arguments = "login -u $env:DOCKERHUB_USERNAME --password-stdin"
+                            $psi.UseShellExecute = $false
+                            $psi.RedirectStandardInput = $true
 
-                            if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_USERNAME)) {
-                                throw "Docker Hub username is empty"
+                            $process = New-Object System.Diagnostics.Process
+                            $process.StartInfo = $psi
+                            [void]$process.Start()
+
+                            $process.StandardInput.WriteLine($env:DOCKERHUB_PASSWORD)
+                            $process.StandardInput.Close()
+                            $process.WaitForExit()
+
+                            if ($process.ExitCode -ne 0) {
+                                throw "Docker Hub login failed"
                             }
 
-                            if ([string]::IsNullOrWhiteSpace($env:DOCKERHUB_PASSWORD)) {
-                                throw "Docker Hub token is empty"
+                            Write-Host "Docker Hub login successful"
+
+                            docker tag movie-ticket-booking:latest "$env:DOCKERHUB_USERNAME/movie-ticket-booking:latest"
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker tag failed"
                             }
+
+                            docker push "$env:DOCKERHUB_USERNAME/movie-ticket-booking:latest"
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker push failed"
+                            }
+
+                            docker logout
                         '''
                     }
                 }
             }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI/CD Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'CI/CD Pipeline failed. Check Console Output.'
         }
     }
 }
