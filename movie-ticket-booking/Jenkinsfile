@@ -46,21 +46,15 @@ pipeline {
                     )]) {
 
                         powershell '''
-                            $psi = New-Object System.Diagnostics.ProcessStartInfo
-                            $psi.FileName = "docker"
-                            $psi.Arguments = "login -u $env:DOCKERHUB_USERNAME --password-stdin"
-                            $psi.UseShellExecute = $false
-                            $psi.RedirectStandardInput = $true
+                            $env:DOCKER_CONFIG = "$env:TEMP\\jenkins-docker-config"
 
-                            $process = New-Object System.Diagnostics.Process
-                            $process.StartInfo = $psi
-                            [void]$process.Start()
+                            New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
 
-                            $process.StandardInput.WriteLine($env:DOCKERHUB_PASSWORD)
-                            $process.StandardInput.Close()
-                            $process.WaitForExit()
+                            $env:DOCKERHUB_PASSWORD | docker login `
+                                -u $env:DOCKERHUB_USERNAME `
+                                --password-stdin
 
-                            if ($process.ExitCode -ne 0) {
+                            if ($LASTEXITCODE -ne 0) {
                                 throw "Docker Hub login failed"
                             }
 
