@@ -35,32 +35,33 @@ pipeline {
             }
         }
 
-    stage('Check Docker Credentials') {
-    steps {
-        withCredentials([usernamePassword(
-            credentialsId: 'dockerhub-new',
-            usernameVariable: 'DOCKERHUB_USERNAME',
-            passwordVariable: 'DOCKERHUB_PASSWORD'
-        )]) {
-            bat '''
-                @echo off
-                if "%DOCKERHUB_USERNAME%"=="praveen4040" (
-                    echo Username is correct
-                ) else (
-                    echo Username is incorrect
-                )
+        // Stage 4: Check Docker credentials
+        stage('Check Docker Credentials') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-new',
+                    usernameVariable: 'DOCKERHUB_USERNAME',
+                    passwordVariable: 'DOCKERHUB_PASSWORD'
+                )]) {
+                    powershell '''
+                        if ($env:DOCKERHUB_USERNAME -eq "praveen4040") {
+                            Write-Host "Username is correct"
+                        } else {
+                            Write-Host "Username is incorrect"
+                        }
 
-                if defined DOCKERHUB_PASSWORD (
-                    echo Password is present
-                ) else (
-                    echo Password is missing
-                )
-            '''
+                        if ($env:DOCKERHUB_PASSWORD) {
+                            Write-Host "Password is present"
+                            Write-Host "Token length:" $env:DOCKERHUB_PASSWORD.Length
+                        } else {
+                            Write-Host "Password is missing"
+                        }
+                    '''
+                }
+            }
         }
-    }
-}
 
-        // Stage 4: Login to Docker Hub and push image
+        // Stage 5: Login to Docker Hub and push image
         stage('Docker Push') {
             steps {
                 script {
@@ -69,7 +70,6 @@ pipeline {
                         usernameVariable: 'DOCKERHUB_USERNAME',
                         passwordVariable: 'DOCKERHUB_PASSWORD'
                     )]) {
-
                         bat '''
                             @echo off
 
