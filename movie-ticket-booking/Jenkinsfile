@@ -8,6 +8,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -39,10 +40,24 @@ pipeline {
                         usernameVariable: 'DOCKERHUB_USERNAME',
                         passwordVariable: 'DOCKERHUB_PASSWORD'
                     )]) {
-                        bat '''
-                            echo %DOCKERHUB_PASSWORD% | docker login -u %DOCKERHUB_USERNAME% --password-stdin
+                        powershell '''
+                            $ErrorActionPreference = "Stop"
+
+                            $env:DOCKERHUB_PASSWORD | docker login -u $env:DOCKERHUB_USERNAME --password-stdin
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker login failed"
+                            }
+
                             docker tag movie-ticket-booking:latest praveen4040/movie-ticket-booking:latest
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker tag failed"
+                            }
+
                             docker push praveen4040/movie-ticket-booking:latest
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker push failed"
+                            }
+
                             docker logout
                         '''
                     }
