@@ -1,0 +1,33 @@
+pipeline {
+    agent any
+
+    tools {
+        jdk 'JDK-21'
+        maven 'Maven-3.9.9'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/praveenhalingali/movie-ticket-booking.git'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir('movie-ticket-booking') {
+                    bat 'mvn clean package -DskipTests'
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                dir('movie-ticket-booking') {
+                    bat 'docker build -t movie-ticket-booking:latest .'
+                }
+            }
+        }
+    }
+}
