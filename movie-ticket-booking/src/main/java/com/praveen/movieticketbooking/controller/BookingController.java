@@ -1,6 +1,8 @@
 package com.praveen.movieticketbooking.controller;
 import com.praveen.movieticketbooking.entity.Booking;
 import com.praveen.movieticketbooking.service.BookingService;
+
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
