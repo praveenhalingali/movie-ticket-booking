@@ -35,6 +35,31 @@ pipeline {
             }
         }
 
+    stage('Check Docker Credentials') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-new',
+            usernameVariable: 'DOCKERHUB_USERNAME',
+            passwordVariable: 'DOCKERHUB_PASSWORD'
+        )]) {
+            bat '''
+                @echo off
+                if "%DOCKERHUB_USERNAME%"=="praveen4040" (
+                    echo Username is correct
+                ) else (
+                    echo Username is incorrect
+                )
+
+                if defined DOCKERHUB_PASSWORD (
+                    echo Password is present
+                ) else (
+                    echo Password is missing
+                )
+            '''
+        }
+    }
+}
+
         // Stage 4: Login to Docker Hub and push image
         stage('Docker Push') {
             steps {
