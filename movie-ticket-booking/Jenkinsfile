@@ -9,7 +9,6 @@ pipeline {
 
     stages {
 
-        // Stage 1: Checkout source code from GitHub
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -17,7 +16,6 @@ pipeline {
             }
         }
 
-        // Stage 2: Build Spring Boot application
         stage('Build') {
             steps {
                 dir('movie-ticket-booking') {
@@ -26,7 +24,6 @@ pipeline {
             }
         }
 
-        // Stage 3: Build Docker image
         stage('Docker Build') {
             steps {
                 dir('movie-ticket-booking') {
@@ -35,7 +32,6 @@ pipeline {
             }
         }
 
-        // Stage 4: Check Docker credentials
         stage('Check Docker Credentials') {
             steps {
                 withCredentials([usernamePassword(
@@ -60,7 +56,6 @@ pipeline {
             }
         }
 
-        // Stage 5: Diagnose Jenkins Docker environment
         stage('Docker Environment Diagnostic') {
             steps {
                 withCredentials([usernamePassword(
@@ -72,15 +67,47 @@ pipeline {
                         Write-Host "========== DOCKER DIAGNOSTIC =========="
 
                         Write-Host "Docker username: $env:DOCKERHUB_USERNAME"
-
                         Write-Host "Password variable exists: $([bool]$env:DOCKERHUB_PASSWORD)"
-
-                        Write-Host "Docker config location: $env:DOCKER_CONFIG"
-
                         Write-Host "Current Windows user: $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 
-                        Write-Host "Docker executable:"
-                        where.exe docker
+                        Write-Host "Docker config directory:"
+                        $dockerPath = "C:\\Users\\prave\\.docker"
+
+                        if (Test-Path $dockerPath) {
+                            Write-Host "Docker directory exists"
+
+                            try {
+                                Get-ChildItem -LiteralPath $dockerPath -ErrorAction Stop |
+                                    Select-Object Name, Length
+                                Write-Host "Directory access: SUCCESS"
+                            }
+                            catch {
+                                Write-Host "Directory access: FAILED"
+                                Write-Host $_.Exception.Message
+                            }
+                        }
+                        else {
+                            Write-Host "Docker directory does not exist or is inaccessible"
+                        }
+
+                        Write-Host "Docker config file access:"
+                        $configPath = Join-Path $dockerPath "config.json"
+
+                        if (Test-Path $configPath) {
+                            Write-Host "config.json exists"
+                            try {
+                                $stream = [System.IO.File]::OpenRead($configPath)
+                                $stream.Close()
+                                Write-Host "config.json read access: SUCCESS"
+                            }
+                            catch {
+                                Write-Host "config.json read access: FAILED"
+                                Write-Host $_.Exception.Message
+                            }
+                        }
+                        else {
+                            Write-Host "config.json is unavailable"
+                        }
 
                         Write-Host "Docker context:"
                         docker context show
