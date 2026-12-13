@@ -32,7 +32,7 @@ pipeline {
             }
         }
 
-        stage('Check Docker Credentials') {
+        stage('Docker Hub Login Test') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-final',
@@ -40,79 +40,16 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_PASSWORD'
                 )]) {
                     powershell '''
-                        if ($env:DOCKERHUB_USERNAME -eq "praveen4040") {
-                            Write-Host "Username is correct"
-                        } else {
-                            throw "Username is incorrect"
+                        Write-Host "Testing Docker Hub authentication..."
+
+                        $env:DOCKERHUB_PASSWORD |
+                            docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed"
                         }
 
-                        if ($env:DOCKERHUB_PASSWORD) {
-                            Write-Host "Password is present"
-                        } else {
-                            throw "Password is missing"
-                        }
-                    '''
-                }
-            }
-        }
-
-        stage('Docker Environment Diagnostic') {
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-final',
-                    usernameVariable: 'DOCKERHUB_USERNAME',
-                    passwordVariable: 'DOCKERHUB_PASSWORD'
-                )]) {
-                    powershell '''
-                        Write-Host "========== DOCKER DIAGNOSTIC =========="
-
-                        Write-Host "Docker username: $env:DOCKERHUB_USERNAME"
-                        Write-Host "Password variable exists: $([bool]$env:DOCKERHUB_PASSWORD)"
-                        Write-Host "Current Windows user: $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
-
-                        Write-Host "Docker config directory:"
-                        $dockerPath = "C:\\Users\\prave\\.docker"
-
-                        if (Test-Path $dockerPath) {
-                            Write-Host "Docker directory exists"
-
-                            try {
-                                Get-ChildItem -LiteralPath $dockerPath -ErrorAction Stop |
-                                    Select-Object Name, Length
-                                Write-Host "Directory access: SUCCESS"
-                            }
-                            catch {
-                                Write-Host "Directory access: FAILED"
-                                Write-Host $_.Exception.Message
-                            }
-                        }
-                        else {
-                            Write-Host "Docker directory does not exist or is inaccessible"
-                        }
-
-                        Write-Host "Docker config file access:"
-                        $configPath = Join-Path $dockerPath "config.json"
-
-                        if (Test-Path $configPath) {
-                            Write-Host "config.json exists"
-                            try {
-                                $stream = [System.IO.File]::OpenRead($configPath)
-                                $stream.Close()
-                                Write-Host "config.json read access: SUCCESS"
-                            }
-                            catch {
-                                Write-Host "config.json read access: FAILED"
-                                Write-Host $_.Exception.Message
-                            }
-                        }
-                        else {
-                            Write-Host "config.json is unavailable"
-                        }
-
-                        Write-Host "Docker context:"
-                        docker context show
-
-                        Write-Host "======================================="
+                        Write-Host "Docker Hub login successful!"
                     '''
                 }
             }
@@ -121,11 +58,11 @@ pipeline {
 
     post {
         success {
-            echo 'Diagnostic pipeline completed successfully!'
+            echo 'Docker Hub login test completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Check Console Output.'
+            echo 'Docker Hub login test failed. Check Console Output.'
         }
     }
 }
