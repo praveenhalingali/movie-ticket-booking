@@ -39,7 +39,7 @@ pipeline {
         stage('Check Docker Credentials') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-new',
+                    credentialsId: 'dockerhub-final',
                     usernameVariable: 'DOCKERHUB_USERNAME',
                     passwordVariable: 'DOCKERHUB_PASSWORD'
                 )]) {
@@ -47,14 +47,13 @@ pipeline {
                         if ($env:DOCKERHUB_USERNAME -eq "praveen4040") {
                             Write-Host "Username is correct"
                         } else {
-                            Write-Host "Username is incorrect"
+                            throw "Username is incorrect"
                         }
 
                         if ($env:DOCKERHUB_PASSWORD) {
                             Write-Host "Password is present"
-                            Write-Host "Token length:" $env:DOCKERHUB_PASSWORD.Length
                         } else {
-                            Write-Host "Password is missing"
+                            throw "Password is missing"
                         }
                     '''
                 }
@@ -64,27 +63,60 @@ pipeline {
         // Stage 5: Login to Docker Hub and push image
         stage('Docker Push') {
             steps {
-                script {
-                    withCredentials([usernamePassword(
-                        credentialsId: 'dockerhub-new',
-                        usernameVariable: 'DOCKERHUB_USERNAME',
-                        passwordVariable: 'DOCKERHUB_PASSWORD'
-                    )]) {
-                        bat '''
-                            @echo off
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-final',
+                    usernameVariable: 'DOCKERHUB_USERNAME',
+                    passwordVariable: 'DOCKERHUB_PASSWORD'
+                )]) {
+                    powershell '''
+                        $username = $env:DOCKERHUB_USERNAME.Trim()
+                        $password = $env:DOCKERHUB_PASSWORD.Trim()
 
-                            echo %DOCKERHUB_PASSWORD% | docker login -u %DOCKERHUB_USERNAME% --password-stdin
-                            if errorlevel 1 exit /b 1
+                        $psi = New-Object System.Diagnostics.ProcessStartInfo
+                        $psi.FileName = "docker.exe"
+                        $psi.Arguments = "login --username $username --password-stdin"
+                        $psi.UseShellExecute = $false
+                        $psi.RedirectStandardInput = $true
+                        $psi.RedirectStandardOutput = $true
+                        $psi.RedirectStandardError = $true
+                        $psi.CreateNoWindow = $true
 
-                            docker tag movie-ticket-booking:latest %DOCKERHUB_USERNAME%/movie-ticket-booking:latest
-                            if errorlevel 1 exit /b 1
+                        $process = New-Object System.Diagnostics.Process
+                        $process.StartInfo = $psi
 
-                            docker push %DOCKERHUB_USERNAME%/movie-ticket-booking:latest
-                            if errorlevel 1 exit /b 1
+                        [void]$process.Start()
 
-                            docker logout
-                        '''
-                    }
+                        $process.StandardInput.WriteLine($password)
+                        $process.StandardInput.Close()
+
+                        $output = $process.StandardOutput.ReadToEnd()
+                        $errorOutput = $process.StandardError.ReadToEnd()
+
+                        $process.WaitForExit()
+
+                        Write-Output $output
+
+                        if ($process.ExitCode -ne 0) {
+                            Write-Error $errorOutput
+                            exit 1
+                        }
+
+                        Write-Output "Docker Hub login successful!"
+
+                        docker tag movie-ticket-booking:latest "$username/movie-ticket-booking:latest"
+
+                        if ($LASTEXITCODE -ne 0) {
+                            exit 1
+                        }
+
+                        docker push "$username/movie-ticket-booking:latest"
+
+                        if ($LASTEXITCODE -ne 0) {
+                            exit 1
+                        }
+
+                        docker logout
+                    '''
                 }
             }
         }
