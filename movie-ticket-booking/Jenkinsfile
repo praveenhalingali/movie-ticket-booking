@@ -26,12 +26,12 @@ pipeline {
         stage('Docker Build') {
             steps {
                 dir('movie-ticket-booking') {
-                    bat 'docker build -t movie-ticket-booking:latest .'
+                    bat 'docker build -t praveen4040/movie-ticket-booking:latest .'
                 }
             }
         }
 
-        stage('Check Docker Credential Fingerprint') {
+        stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-final',
@@ -39,14 +39,19 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_PASSWORD'
                 )]) {
                     powershell '''
-                        $h = [Security.Cryptography.SHA256]::Create()
-                        $bytes = [Text.Encoding]::UTF8.GetBytes($env:DOCKERHUB_PASSWORD)
-                        $hashBytes = $h.ComputeHash($bytes)
-                        $fingerprint = ([BitConverter]::ToString($hashBytes)).Replace("-", "")
+                        Write-Host "Logging in to Docker Hub..."
 
-                        Write-Host "Jenkins credential fingerprint:"
-                        Write-Host $fingerprint
+                        $env:DOCKERHUB_PASSWORD |
+                            docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed"
+                        }
+
+                        Write-Host "Docker Hub login successful!"
                     '''
+
+                    bat 'docker push praveen4040/movie-ticket-booking:latest'
                 }
             }
         }
