@@ -23,6 +23,14 @@ pipeline {
             }
         }
 
+        stage('Test') {
+            steps {
+                dir('movie-ticket-booking') {
+                    bat 'mvn test'
+                }
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 dir('movie-ticket-booking') {
@@ -31,7 +39,7 @@ pipeline {
             }
         }
 
-        stage('Docker Hub Login') {
+        stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-final',
@@ -50,10 +58,7 @@ pipeline {
                                 $encoding
                             )
 
-                            Write-Host "Attempting Docker Hub login..."
-
                             $command = "docker login --username $env:DOCKERHUB_USERNAME --password-stdin < `"$tempFile`""
-
                             & cmd.exe /c $command
 
                             if ($LASTEXITCODE -ne 0) {
