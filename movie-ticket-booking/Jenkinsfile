@@ -60,8 +60,8 @@ pipeline {
             }
         }
 
-        // Stage 5: Login to Docker Hub and push image
-        stage('Docker Push') {
+        // Stage 5: Diagnose Jenkins Docker environment
+        stage('Docker Environment Diagnostic') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-final',
@@ -69,53 +69,23 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_PASSWORD'
                 )]) {
                     powershell '''
-                        $username = $env:DOCKERHUB_USERNAME.Trim()
-                        $password = $env:DOCKERHUB_PASSWORD.Trim()
+                        Write-Host "========== DOCKER DIAGNOSTIC =========="
 
-                        $psi = New-Object System.Diagnostics.ProcessStartInfo
-                        $psi.FileName = "docker.exe"
-                        $psi.Arguments = "login --username $username --password-stdin"
-                        $psi.UseShellExecute = $false
-                        $psi.RedirectStandardInput = $true
-                        $psi.RedirectStandardOutput = $true
-                        $psi.RedirectStandardError = $true
-                        $psi.CreateNoWindow = $true
+                        Write-Host "Docker username: $env:DOCKERHUB_USERNAME"
 
-                        $process = New-Object System.Diagnostics.Process
-                        $process.StartInfo = $psi
+                        Write-Host "Password variable exists: $([bool]$env:DOCKERHUB_PASSWORD)"
 
-                        [void]$process.Start()
+                        Write-Host "Docker config location: $env:DOCKER_CONFIG"
 
-                        $process.StandardInput.WriteLine($password)
-                        $process.StandardInput.Close()
+                        Write-Host "Current Windows user: $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
 
-                        $output = $process.StandardOutput.ReadToEnd()
-                        $errorOutput = $process.StandardError.ReadToEnd()
+                        Write-Host "Docker executable:"
+                        where.exe docker
 
-                        $process.WaitForExit()
+                        Write-Host "Docker context:"
+                        docker context show
 
-                        Write-Output $output
-
-                        if ($process.ExitCode -ne 0) {
-                            Write-Error $errorOutput
-                            exit 1
-                        }
-
-                        Write-Output "Docker Hub login successful!"
-
-                        docker tag movie-ticket-booking:latest "$username/movie-ticket-booking:latest"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            exit 1
-                        }
-
-                        docker push "$username/movie-ticket-booking:latest"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            exit 1
-                        }
-
-                        docker logout
+                        Write-Host "======================================="
                     '''
                 }
             }
@@ -124,11 +94,11 @@ pipeline {
 
     post {
         success {
-            echo 'CI/CD Pipeline completed successfully!'
+            echo 'Diagnostic pipeline completed successfully!'
         }
 
         failure {
-            echo 'CI/CD Pipeline failed. Check Console Output.'
+            echo 'Pipeline failed. Check Console Output.'
         }
     }
 }
