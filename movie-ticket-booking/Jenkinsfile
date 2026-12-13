@@ -31,7 +31,7 @@ pipeline {
             }
         }
 
-        stage('Docker Hub Login and Push') {
+        stage('Docker Hub Login') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-final',
@@ -39,16 +39,34 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_PASSWORD'
                 )]) {
                     powershell '''
-                        Write-Host "Logging in to Docker Hub..."
+                        $tempFile = Join-Path $env:TEMP ("docker-password-" + [guid]::NewGuid().ToString("N") + ".txt")
 
-                        $env:DOCKERHUB_PASSWORD |
-                            docker login --username $env:DOCKERHUB_USERNAME --password-stdin
+                        try {
+                            $encoding = New-Object System.Text.UTF8Encoding($false)
 
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed"
+                            [System.IO.File]::WriteAllText(
+                                $tempFile,
+                                $env:DOCKERHUB_PASSWORD,
+                                $encoding
+                            )
+
+                            Write-Host "Attempting Docker Hub login..."
+
+                            $command = "docker login --username $env:DOCKERHUB_USERNAME --password-stdin < `"$tempFile`""
+
+                            & cmd.exe /c $command
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Hub login failed"
+                            }
+
+                            Write-Host "Docker Hub login successful!"
                         }
-
-                        Write-Host "Docker Hub login successful!"
+                        finally {
+                            if (Test-Path $tempFile) {
+                                Remove-Item $tempFile -Force
+                            }
+                        }
                     '''
 
                     bat 'docker push praveen4040/movie-ticket-booking:latest'
